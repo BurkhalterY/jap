@@ -39,36 +39,64 @@ class Revision extends MY_Controller {
 		}
 	}
 
+	const MAX_IMAGE_BYTES = 2097152; // 2 MiB of decoded PNG
+	const MAX_JSON_BYTES = 2097152;  // 2 MiB of JSON
+
 	public function post_trace() {
+		if($this->input->method() !== 'post')
+			return show_error('Method not allowed', 405);
+
+		// The id is used in file names: only accept an existing kanji's integer id
+		$raw_id = (string) $this->input->post('id');
+		if(!ctype_digit($raw_id))
+			return show_error('Invalid request', 400);
+		$id = (int) $raw_id;
+		if(!$this->kanji_model->get($id))
+			return show_error('Invalid request', 400);
+
+		// Image: must be a base64 PNG data URL that decodes to a real PNG
+		$image = (string) $this->input->post('image');
+		$prefix = 'data:image/png;base64,';
+		if(strncmp($image, $prefix, strlen($prefix)) !== 0
+			|| strlen($image) > strlen($prefix) + (int) ceil(self::MAX_IMAGE_BYTES * 4 / 3) + 4)
+			return show_error('Invalid image', 400);
+		$png = base64_decode(substr($image, strlen($prefix)), true);
+		if($png === false || strlen($png) > self::MAX_IMAGE_BYTES
+			|| strncmp($png, "\x89PNG\r\n\x1a\n", 8) !== 0) // PNG signature
+			return show_error('Invalid image', 400);
+		$info = @getimagesizefromstring($png);
+		if($info === false || $info[2] !== IMAGETYPE_PNG)
+			return show_error('Invalid image', 400);
+
+		// JSON: must parse, and is re-encoded so only clean JSON is stored
+		$json = (string) $this->input->post('json');
+		if(strlen($json) > self::MAX_JSON_BYTES)
+			return show_error('Invalid data', 400);
+		$positions = json_decode($json, true);
+		if(!is_array($positions))
+			return show_error('Invalid data', 400);
+		$json = json_encode($positions);
+
 		$d = date('Ymd-His');
-		$dir = FCPATH.'medias/tracings/'.date('Y-m');
+		$month = date('Y-m');
+
+		$this->write_unique_file(FCPATH.'medias/tracings/'.$month, $id.'_'.$d, 'png', $png);
+		$this->write_unique_file(FCPATH.'medias/json/'.$month, $id.'_'.$d, 'json', $json);
+
+		redirect('revision/validate_trace/'.$id.'/'.$d);
+	}
+
+	private function write_unique_file($dir, $basename, $extension, $content) {
 		if(!is_dir($dir))
-			mkdir($dir, 0777, true);
+			mkdir($dir, 0755, true);
 
-		$picture_name = $this->input->post('id').'_'.$d;
-		$temp_name = $picture_name.'.png';
+		$name = $basename.'.'.$extension;
 		$i = 0;
-		while(is_file($dir.'/'.$temp_name)){
+		while(is_file($dir.'/'.$name)){
 			$i++;
-			$temp_name = $picture_name.'('.$i.').png';
+			$name = $basename.'('.$i.').'.$extension;
 		}
-		file_put_contents($dir.'/'.$temp_name, base64_decode(explode('base64,', $_POST['image'])[1]));
-
-
-		$dir = FCPATH.'medias/json/'.date('Y-m');
-		if(!is_dir($dir))
-			mkdir($dir, 0777, true);
-
-		$json_filename = $this->input->post('id').'_'.$d;
-		$json_temp_name = $json_filename.'.json';
-		$i = 0;
-		while(is_file($dir.'/'.$json_temp_name)){
-			$i++;
-			$json_temp_name = $json_filename.'('.$i.').json';
-		}
-		file_put_contents($dir.'/'.$json_temp_name, $_POST['json']);
-
-		redirect('revision/validate_trace/'.$this->input->post('id').'/'.$d);
+		file_put_contents($dir.'/'.$name, $content, LOCK_EX);
 	}
 
 	public function validate_trace($id, $date, $correct = null) {
