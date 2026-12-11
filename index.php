@@ -178,6 +178,11 @@ switch (ENVIRONMENT)
  */
 	// $assign_to_config['name_of_config_item'] = 'value of config item';
 
+	// Security settings enforced in code, whatever the local config.php says.
+	// The token is not regenerated per request so several AJAX calls on one page keep working.
+	$assign_to_config['csrf_protection'] = TRUE;
+	$assign_to_config['csrf_regenerate'] = FALSE;
+
 
 
 // --------------------------------------------------------------------

@@ -1,6 +1,6 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');?>
 <div class="text-center">
-	<h1><?=$kanji->meaning?></h1>
+	<h1><?=html_escape($kanji->meaning)?></h1>
 	<div class="full-inline">
 		<button type="button" id="remove" class="btn btn-danger" onclick="removeSymbol();">-</button>
 		<canvas id="full-canvas" width="0" height="250"></canvas>
@@ -10,7 +10,8 @@
 	<canvas id="canvas" width="250" height="250"></canvas>
 
 	<form action="<?=base_url('revision/post_trace')?>" method="post" id="form">
-		<input type="hidden" name="id" value="<?=$kanji->id?>">
+		<input type="hidden" name="<?=html_escape($this->security->get_csrf_token_name())?>" value="<?=html_escape($this->security->get_csrf_hash())?>">
+		<input type="hidden" name="id" value="<?=(int) $kanji->id?>">
 		<input type="hidden" name="image" id="image">
 		<input type="hidden" name="json" id="json">
 		<button type="button" id="back" class="btn btn-primary" onclick="window.location.href='<?=base_url('revision')?>'"><?=$this->lang->line('btn_back')?></button>

@@ -43,8 +43,8 @@ class Revision extends MY_Controller {
 	const MAX_JSON_BYTES = 2097152;  // 2 MiB of JSON
 
 	public function post_trace() {
-		if($this->input->method() !== 'post')
-			return show_error('Method not allowed', 405);
+		if(!$this->require_post())
+			return;
 
 		// The id is used in file names: only accept an existing kanji's integer id
 		$raw_id = (string) $this->input->post('id');
@@ -100,14 +100,20 @@ class Revision extends MY_Controller {
 	}
 
 	public function validate_trace($id, $date, $correct = null) {
+		$id = (int) $id;
 		$data = ['title' => $this->lang->line('write_kanjis')];
 		$data['kanji'] = $this->kanji_model->get($id);
-		$data['tracing'] = date('Y-m').'/'.$id.'_'.$date.'.png';
-		$data['route'] = $id.'/'.$date;
-		
+		if(!$data['kanji'])
+			return show_404();
+
 		if(is_null($correct)){
+			$data['tracing'] = date('Y-m').'/'.$id.'_'.$date.'.png';
+			$data['route'] = $id.'/'.$date;
 			$this->display_view('revision/validate_trace', $data);
 		} else {
+			// Changes the session: POST only, so the CSRF token is checked
+			if(!$this->require_post())
+				return;
 			if($correct == 1){
 				unset($_SESSION['to_train'][$id]);
 			}
@@ -126,13 +132,34 @@ class Revision extends MY_Controller {
 	}
 
 	public function validate_translate($id, $correct = null) {
+		if(!$this->require_post())
+			return;
 		if(!is_null($correct) && $correct == 1){
-			unset($_SESSION['to_train'][$id]);
+			unset($_SESSION['to_train'][(int) $id]);
 		}
 		redirect('revision/translate');
 	}
 
 	public function add_kanji_to_train($id, $active = null) {
+		if(!$this->require_post())
+			return;
+		$id = (int) $id;
+		// Only store ids of kanjis that exist, so the session cannot be filled with junk
+		if(boolval($active) && !$this->kanji_model->get($id))
+			return show_404();
+		$this->set_kanji_to_train($id, $active);
+	}
+
+	public function add_serie_to_train($id, $active = null) {
+		if(!$this->require_post())
+			return;
+		$kanjis = $this->kanji_model->get_many_by('fk_serie', (int) $id);
+		foreach ($kanjis as $kanji) {
+			$this->set_kanji_to_train($kanji->id, $active);
+		}
+	}
+
+	private function set_kanji_to_train($id, $active) {
 		if(boolval($active)){
 			$_SESSION['to_train'][$id] = true;
 		} else if(isset($_SESSION['to_train'][$id])){
@@ -140,10 +167,10 @@ class Revision extends MY_Controller {
 		}
 	}
 
-	public function add_serie_to_train($id, $active = null) {
-		$kanjis = $this->kanji_model->get_many_by('fk_serie', $id);
-		foreach ($kanjis as $kanji) {
-			$this->add_kanji_to_train($kanji->id, $active);
-		}
+	private function require_post() {
+		if($this->input->method() === 'post')
+			return true;
+		show_error('Method not allowed', 405);
+		return false;
 	}
 }
