@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
 	<head>
-		<title><?=$title?></title>
+		<title><?=html_escape($title)?></title>
 		<meta charset="utf-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
 		<meta name="description" content="<?=$this->lang->line('meta_description')?>"/>

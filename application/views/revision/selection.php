@@ -4,15 +4,15 @@
 <div class="row">
 	<?php foreach ($categories as $category) { ?>
 		<div class="col-md-4">
-			<strong><?=$category->cat_name?></strong>
+			<strong><?=html_escape($category->cat_name)?></strong>
 			<a data-toggle="modal" href="#modal-<?=$category->id?>">
-				<img src="<?=base_url('assets/images/cat/'.$category->image)?>" alt="<?=$category->cat_name?>" class="img-fluid" />
+				<img src="<?=html_escape(base_url('assets/images/cat/'.rawurlencode($category->image)))?>" alt="<?=html_escape($category->cat_name)?>" class="img-fluid" />
 			</a>
 			<div class="modal fade" id="modal-<?=$category->id?>" tabindex="-1" role="dialog" aria-labelledby="modal-<?=$category->id?>" aria-hidden="true">
 				<div class="modal-dialog modal-dialog-centered modal-lg" role="document">
 					<div class="modal-content">
 						<div class="modal-header">
-							<h2 class="modal-title"><?=$category->cat_name?></h2>
+							<h2 class="modal-title"><?=html_escape($category->cat_name)?></h2>
 							<button type="button" class="close" data-dismiss="modal" aria-label="Close">
 								<span aria-hidden="true">&times;</span>
 							</button>
@@ -45,6 +45,8 @@
 	<?php } ?>
 </div>
 <script>
+	const csrfData = {<?=json_encode($this->security->get_csrf_token_name())?>: <?=json_encode($this->security->get_csrf_hash())?>};
+
 	function addKanji(id) {
 		let kanji = $('#kanji-'+id);
 		let active = '';
@@ -57,7 +59,7 @@
 			kanji.addClass('btn-outline-secondary');
 		}
 
-		$.ajax("<?=base_url('revision/add_kanji_to_train')?>/"+id+"/"+active);
+		$.post("<?=base_url('revision/add_kanji_to_train')?>/"+id+active, csrfData);
 	}
 
 	function addSerie(id) {
@@ -72,6 +74,6 @@
 			kanjis.addClass('btn-outline-secondary');
 		}
 
-		$.ajax("<?=base_url('revision/add_serie_to_train')?>/"+id+active);
+		$.post("<?=base_url('revision/add_serie_to_train')?>/"+id+active, csrfData);
 	}
 </script>

@@ -1,0 +1,38 @@
+# User-generated tracings: serve as static files only, never execute anything.
+<IfModule mod_php.c>
+	php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+	php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .phps .cgi .pl .py .sh
+Options -ExecCGI -Indexes
+
+# Deny everything except the .png and .json files the app writes
+<FilesMatch ".">
+	<IfModule authz_core_module>
+		Require all denied
+	</IfModule>
+	<IfModule !authz_core_module>
+		Deny from all
+	</IfModule>
+</FilesMatch>
+<FilesMatch "\.(png|json)$">
+	<IfModule authz_core_module>
+		Require all granted
+	</IfModule>
+	<IfModule !authz_core_module>
+		Allow from all
+	</IfModule>
+	# Never hand these files to an interpreter, whatever else is in the name
+	SetHandler none
+</FilesMatch>
+<FilesMatch "\.png$">
+	ForceType image/png
+</FilesMatch>
+<FilesMatch "\.json$">
+	ForceType application/json
+</FilesMatch>
+<IfModule mod_headers.c>
+	Header set X-Content-Type-Options "nosniff"
+</IfModule>
